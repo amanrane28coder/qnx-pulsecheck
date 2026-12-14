@@ -16,7 +16,7 @@ Built for the **QNX Global Hackathon** — category:
 No dependencies. Python 3.9+.
 
 ```bash
-git clone <this-repo>
+git clone https://github.com/amanrane28coder/qnx-pulsecheck.git
 cd qnx-pulsecheck
 
 # Audit the deliberately unsafe sample controller
