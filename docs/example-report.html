@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>PulseCheck report</title>
+<style>
+body{font-family:Inter,system-ui,sans-serif;background:#FAF9F6;color:#1c1917;
+margin:40px auto;max-width:1000px;padding:0 20px}
+h1{font-size:28px} .score{font-size:56px;font-weight:700;color:#C87555}
+table{border-collapse:collapse;width:100%;background:#fff}
+td,th{border:1px solid #e7e5e4;padding:10px;text-align:left;vertical-align:top}
+tr.high td:nth-child(2){color:#b91c1c;font-weight:700}
+tr.medium td:nth-child(2){color:#b45309;font-weight:700}
+code{background:#f5f5f4;padding:2px 6px;border-radius:4px}
+</style></head><body>
+<h1>PulseCheck &mdash; QNX real-time audit</h1>
+<p>Scanned 2 file(s) &middot; 11 finding(s)</p>
+<div class="score">2/100</div>
+<p>RT-readiness score (100 = no anti-patterns found)</p>
+<table><tr><th>Rule</th><th>Severity</th><th>Location</th><th>Function</th>
+<th>Finding</th></tr>
+<tr class='high'><td>QNX003</td><td>high</td><td>samples/bad_robot.c:9</td><td>&lt;file scope&gt;()</td><td>Statically initialized mutex has no priority inheritance: priority inversion risk.<br><code>static pthread_mutex_t state_lock = PTHREAD_MUTEX_INITIALIZER;</code><br><em>Fix: Initialize at runtime with an attribute object using PTHREAD_PRIO_INHERIT.</em></td></tr>
+<tr class='high'><td>QNX001</td><td>high</td><td>samples/bad_robot.c:13</td><td>encoder_isr()</td><td>malloc() inside interrupt handler: allocation can block on the heap lock and has unbounded worst-case latency.<br><code>char *buf = malloc(256);              /* allocation in ISR */</code><br><em>Fix: Pre-allocate buffers at init; in the ISR only fill a ring buffer and return a SIGEV_PULSE event.</em></td></tr>
+<tr class='high'><td>QNX002</td><td>high</td><td>samples/bad_robot.c:14</td><td>encoder_isr()</td><td>printf() inside interrupt handler: blocking call in interrupt context can deadlock or stall the system.<br><code>printf(&quot;encoder tick\n&quot;);             /* blocking stdio in ISR */</code><br><em>Fix: Defer the work to a thread: return a pulse from the ISR and handle it in a MsgReceivePulse() loop.</em></td></tr>
+<tr class='high'><td>QNX001</td><td>high</td><td>samples/bad_robot.c:15</td><td>encoder_isr()</td><td>free() inside interrupt handler: allocation can block on the heap lock and has unbounded worst-case latency.<br><code>free(buf);</code><br><em>Fix: Pre-allocate buffers at init; in the ISR only fill a ring buffer and return a SIGEV_PULSE event.</em></td></tr>
+<tr class='low'><td>QNX008</td><td>low</td><td>samples/bad_robot.c:22</td><td>control_thread()</td><td>MsgReceivePulse() loop never inspects the pulse code: disconnect and unblock pulses will be treated as data.<br><code>MsgReceivePulse(chid, &amp;pulse, sizeof(pulse), NULL);</code><br><em>Fix: Switch on pulse.code; handle _PULSE_CODE_DISCONNECT and _PULSE_CODE_UNBLOCK explicitly.</em></td></tr>
+<tr class='medium'><td>QNX009</td><td>medium</td><td>samples/bad_robot.c:23</td><td>control_thread()</td><td>printf() inside the real-time pulse loop of control_thread(): stdio locks and can block on a full terminal/pipe, adding unbounded jitter.<br><code>printf(&quot;got pulse\n&quot;);            /* stdio in RT loop, code ignored */</code><br><em>Fix: Log to a lock-free ring buffer and drain it from a low-priority logger thread (or use slog2).</em></td></tr>
+<tr class='high'><td>QNX006</td><td>high</td><td>samples/bad_robot.c:29</td><td>spin_thread()</td><td>Busy loop in spin_thread() never blocks: it will starve all lower-priority threads and burn the core.<br><code>while (1) {                           /* busy loop, never blocks */</code><br><em>Fix: Block on MsgReceivePulse()/InterruptWait(), or delay with nanosleep() if polling is truly required.</em></td></tr>
+<tr class='medium'><td>QNX004</td><td>medium</td><td>samples/bad_robot.c:46</td><td>main()</td><td>timer_create() delivers SIGEV_SIGNAL: signal handlers cannot be prioritized like threads and restrict callable APIs.<br><code>timer_create(CLOCK_REALTIME, &amp;event, &amp;timer);</code><br><em>Fix: Use SIGEV_PULSE_INIT(&amp;event, coid, priority, code, value) and receive it with MsgReceivePulse().</em></td></tr>
+<tr class='high'><td>QNX003</td><td>high</td><td>samples/bad_robot.c:51</td><td>main()</td><td>Mutex created without PTHREAD_PRIO_INHERIT: a low-priority thread holding it can indefinitely block a high-priority thread (priority inversion).<br><code>pthread_mutex_init(&amp;state_lock, NULL); /* no priority inheritance */</code><br><em>Fix: pthread_mutexattr_setprotocol(&amp;attr, PTHREAD_PRIO_INHERIT) before pthread_mutex_init().</em></td></tr>
+<tr class='medium'><td>QNX005</td><td>medium</td><td>samples/bad_robot.c:52</td><td>main()</td><td>pthread_create() with no explicit scheduling policy or priority anywhere in the file: the thread inherits the creator&#x27;s priority by accident, not by design.<br><code>pthread_create(&amp;t1, NULL, control_thread, NULL); /* default priority */</code><br><em>Fix: Set SCHED_FIFO and an explicit priority via pthread_attr_setschedpolicy/setschedparam, or call sched_setparam() in the new thread.</em></td></tr>
+<tr class='medium'><td>QNX005</td><td>medium</td><td>samples/bad_robot.c:53</td><td>main()</td><td>pthread_create() with no explicit scheduling policy or priority anywhere in the file: the thread inherits the creator&#x27;s priority by accident, not by design.<br><code>pthread_create(&amp;t2, NULL, spin_thread, NULL);</code><br><em>Fix: Set SCHED_FIFO and an explicit priority via pthread_attr_setschedpolicy/setschedparam, or call sched_setparam() in the new thread.</em></td></tr>
+</table></body></html>

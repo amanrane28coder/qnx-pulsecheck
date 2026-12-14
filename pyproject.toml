@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pulsecheck-qnx"
+version = "0.1.0"
+description = "Real-time safety linter for QNX 8.0 C/C++ code"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+
+[project.scripts]
+pulsecheck = "pulsecheck.cli:main"
+
+[tool.setuptools]
+packages = ["pulsecheck"]
